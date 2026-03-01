@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CCNA Network Blueprint</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #020b14;
+    --grid: rgba(0,180,255,0.04);
+    --neon-blue: #00c8ff;
+    --neon-cyan: #00ffe7;
+    --neon-green: #39ff6a;
+    --neon-orange: #ff8c00;
+    --neon-purple: #bb66ff;
+    --neon-red: #ff3c5a;
+    --neon-yellow: #ffe600;
+    --dim: rgba(255,255,255,0.45);
+    --panel: rgba(0,20,40,0.85);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Exo 2', sans-serif;
+    color: #fff;
+    overflow: hidden;
+    user-select: none;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  /* ── Background grid ── */
+  #canvas-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+  }
+
+  /* ── Main SVG canvas ── */
+  #diagram-svg {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    cursor: grab;
+  }
+  #diagram-svg:active { cursor: grabbing; }
+
+  /* ── HUD header ── */
+  #hud-header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 10;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(to bottom, rgba(2,11,20,0.97), transparent);
+    pointer-events: none;
+  }
+  .hud-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--neon-cyan);
+    text-transform: uppercase;
+  }
+  .hud-main {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    background: linear-gradient(90deg, var(--neon-blue), var(--neon-cyan));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hud-status {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--neon-green);
+    letter-spacing: 2px;
+  }
+
+  /* ── Legend ── */
+  #legend {
+    position: fixed;
+    bottom: 20px; left: 20px;
+    z-index: 10;
+    background: var(--panel);
+    border: 1px solid rgba(0,200,255,0.2);
+    border-radius: 8px;
+    padding: 12px 16px;
+    backdrop-filter: blur(12px);
+  }
+  #legend h4 {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--neon-cyan);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .leg-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+    font-size: 11px;
+    color: var(--dim);
+  }
+  .leg-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .leg-line {
+    width: 24px; height: 2px;
+    flex-shrink: 0;
+  }
+
+  /* ── Controls ── */
+  #controls {
+    position: fixed;
+    bottom: 20px; right: 20px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ctrl-btn {
+    width: 38px; height: 38px;
+    background: var(--panel);
+    border: 1px solid rgba(0,200,255,0.25);
+    border-radius: 6px;
+    color: var(--neon-cyan);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    backdrop-filter: blur(8px);
+  }
+  .ctrl-btn:hover {
+    background: rgba(0,200,255,0.15);
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 12px rgba(0,200,255,0.4);
+  }
+
+  /* ── Info panel ── */
+  #info-panel {
+    position: fixed;
+    top: 80px; right: 20px;
+    z-index: 10;
+    width: 300px;
+    background: var(--panel);
+    border: 1px solid rgba(0,200,255,0.25);
+    border-radius: 10px;
+    padding: 18px;
+    backdrop-filter: blur(16px);
+    opacity: 0;
+    transform: translateX(20px);
+    transition: all 0.3s ease;
+    pointer-events: none;
+  }
+  #info-panel.visible {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: all;
+  }
+  #info-panel .ip-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  #info-panel .ip-subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    opacity: 0.6;
+    margin-bottom: 14px;
+    text-transform: uppercase;
+  }
+  #info-panel .ip-body {
+    font-size: 12px;
+    line-height: 1.8;
+    color: rgba(255,255,255,0.75);
+  }
+  #info-panel .ip-body b {
+    color: var(--neon-cyan);
+    font-weight: 600;
+  }
+  #info-panel .ip-cmds {
+    margin-top: 12px;
+    background: rgba(0,0,0,0.4);
+    border-radius: 6px;
+    padding: 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--neon-green);
+    line-height: 1.9;
+    border-left: 2px solid var(--neon-green);
+  }
+  #info-close {
+    position: absolute;
+    top: 12px; right: 12px;
+    background: none;
+    border: none;
+    color: rgba(255,255,255,0.4);
+    font-size: 16px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  #info-close:hover { color: #fff; }
+
+  /* ── Layer toggle ── */
+  #layer-toggle {
+    position: fixed;
+    top: 80px; left: 20px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .layer-btn {
+    padding: 7px 14px;
+    border-radius: 20px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.25s;
+    text-transform: uppercase;
+  }
+  .layer-btn.active {
+    border-color: currentColor;
+    background: rgba(255,255,255,0.08);
+    text-shadow: 0 0 8px currentColor;
+  }
+  .layer-btn.inactive { opacity: 0.35; }
+
+  /* ── Pulse animation for nodes ── */
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+  @keyframes dash-flow {
+    to { stroke-dashoffset: -30; }
+  }
+  @keyframes scanline {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+  }
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(transparent, rgba(0,200,255,0.06), transparent);
+    z-index: 0;
+    animation: scanline 6s linear infinite;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas-bg"></canvas>
+<div class="scanline"></div>
+
+<!-- HUD Header -->
+<div id="hud-header">
+  <div>
+    <div class="hud-title">CCNA 200-301 · Network Architecture</div>
+    <div class="hud-main">DIGITAL BLUEPRINT</div>
+  </div>
+  <div style="text-align:center; font-family:'Share Tech Mono',monospace; font-size:10px; color:rgba(0,200,255,0.5);">
+    CLICK ANY NODE<br>FOR DETAILS
+  </div>
+  <div class="hud-status">● SYSTEM ONLINE · ALL LAYERS ACTIVE</div>
+</div>
+
+<!-- Layer toggles -->
+<div id="layer-toggle">
+  <div class="layer-btn active" style="color:var(--neon-orange)" data-layer="physical">PHY LAYER</div>
+  <div class="layer-btn active" style="color:var(--neon-blue)" data-layer="datalink">DATA LINK</div>
+  <div class="layer-btn active" style="color:var(--neon-green)" data-layer="network">NETWORK</div>
+  <div class="layer-btn active" style="color:var(--neon-purple)" data-layer="security">SECURITY</div>
+  <div class="layer-btn active" style="color:var(--neon-cyan)" data-layer="wireless">WIRELESS</div>
+  <div class="layer-btn active" style="color:var(--neon-yellow)" data-layer="automation">AUTOMATION</div>
+</div>
+
+<!-- Main SVG -->
+<svg id="diagram-svg" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="glow-blue">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glow-green">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glow-strong">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="rgba(0,200,255,0.7)"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="rgba(57,255,106,0.7)"/>
+    </marker>
+    <marker id="arrow-orange" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="rgba(255,140,0,0.7)"/>
+    </marker>
+    <radialGradient id="center-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="rgba(0,200,255,0.15)"/>
+      <stop offset="100%" stop-color="rgba(0,200,255,0)"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Will be populated by JS -->
+  <g id="links-layer"></g>
+  <g id="nodes-layer"></g>
+  <g id="labels-layer"></g>
+</svg>
+
+<!-- Info Panel -->
+<div id="info-panel">
+  <button id="info-close">✕</button>
+  <div class="ip-title" id="ip-title">Node</div>
+  <div class="ip-subtitle" id="ip-subtitle">Layer</div>
+  <div class="ip-body" id="ip-body"></div>
+  <div class="ip-cmds" id="ip-cmds"></div>
+</div>
+
+<!-- Legend -->
+<div id="legend">
+  <h4>Map Legend</h4>
+  <div class="leg-row"><div class="leg-dot" style="background:var(--neon-orange)"></div>Physical Layer</div>
+  <div class="leg-row"><div class="leg-dot" style="background:var(--neon-blue)"></div>Data Link Layer</div>
+  <div class="leg-row"><div class="leg-dot" style="background:var(--neon-green)"></div>Network / Routing</div>
+  <div class="leg-row"><div class="leg-dot" style="background:var(--neon-purple)"></div>Security</div>
+  <div class="leg-row"><div class="leg-dot" style="background:var(--neon-cyan)"></div>Wireless</div>
+  <div class="leg-row"><div class="leg-dot" style="background:var(--neon-yellow)"></div>Automation</div>
+  <div style="margin-top:8px; border-top:1px solid rgba(255,255,255,0.1); padding-top:8px;">
+    <div class="leg-row"><div class="leg-line" style="background:repeating-linear-gradient(90deg,var(--neon-blue) 0,var(--neon-blue) 4px,transparent 4px,transparent 8px)"></div>Data Flow</div>
+    <div class="leg-row"><div class="leg-line" style="background:var(--neon-orange)"></div>Physical Link</div>
+  </div>
+</div>
+
+<!-- Zoom controls -->
+<div id="controls">
+  <button class="ctrl-btn" id="btn-zoom-in">+</button>
+  <button class="ctrl-btn" id="btn-zoom-out">−</button>
+  <button class="ctrl-btn" id="btn-reset" title="Reset view">⌖</button>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// BACKGROUND GRID
+// ─────────────────────────────────────────────
+const bgCanvas = document.getElementById('canvas-bg');
+const bgCtx = bgCanvas.getContext('2d');
+function drawGrid() {
+  bgCanvas.width = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+  bgCtx.clearRect(0,0,bgCanvas.width,bgCanvas.height);
+  bgCtx.strokeStyle = 'rgba(0,180,255,0.045)';
+  bgCtx.lineWidth = 1;
+  const step = 42;
+  for(let x=0; x<bgCanvas.width; x+=step) {
+    bgCtx.beginPath(); bgCtx.moveTo(x,0); bgCtx.lineTo(x,bgCanvas.height); bgCtx.stroke();
+  }
+  for(let y=0; y<bgCanvas.height; y+=step) {
+    bgCtx.beginPath(); bgCtx.moveTo(0,y); bgCtx.lineTo(bgCanvas.width,y); bgCtx.stroke();
+  }
+  // dot intersections
+  bgCtx.fillStyle = 'rgba(0,200,255,0.12)';
+  for(let x=0; x<bgCanvas.width; x+=step)
+    for(let y=0; y<bgCanvas.height; y+=step) {
+      bgCtx.beginPath(); bgCtx.arc(x,y,1,0,Math.PI*2); bgCtx.fill();
+    }
+}
+drawGrid();
+window.addEventListener('resize', drawGrid);
+
+// ─────────────────────────────────────────────
+// NODE DATA
+// ─────────────────────────────────────────────
+const nodes = [
+  // ── CORE CENTER ──
+  {
+    id:'internet', x:0, y:0, r:55, layer:'network', color:'#00c8ff',
+    icon:'🌐', label:'INTERNET', sublabel:'WAN / Public',
+    info:{
+      title:'Internet / WAN',
+      layer:'NETWORK LAYER (L3)',
+      body:`The <b>public internet</b> sits at the boundary of your network. Traffic leaving your LAN is NATted to a public IP and routed across autonomous systems via <b>BGP</b>.<br><br>
+<b>Key concepts:</b><br>
+• BGP path-vector routing between ISPs<br>
+• Public IP via ISP (DHCP or static)<br>
+• DNS resolves domains to IPs<br>
+• ISP provides default route (0.0.0.0/0)`,
+      cmds:`ip route 0.0.0.0 0.0.0.0 [ISP-gateway]\nshow ip bgp summary\nping 8.8.8.8\ntraceroute 8.8.8.8`
+    }
+  },
+
+  // ── PHYSICAL LAYER ──
+  {
+    id:'cable', x:-420, y:-260, r:38, layer:'physical', color:'#ff8c00',
+    icon:'🔌', label:'CABLES', sublabel:'Cat5e/6/Fiber',
+    info:{
+      title:'Physical Cabling',
+      layer:'PHYSICAL LAYER (L1)',
+      body:`The <b>foundation</b> of every network. No packets flow without physical media.<br><br>
+<b>Types:</b><br>
+• <b>UTP Cat5e:</b> 1Gbps, 100m max<br>
+• <b>UTP Cat6:</b> 10Gbps short-range, 1Gbps 100m<br>
+• <b>Fiber (MMF):</b> 10Gbps, up to 550m (OM3)<br>
+• <b>Fiber (SMF):</b> 10Gbps+, km range<br>
+• <b>Straight-through:</b> PC→Switch, Router→Switch<br>
+• <b>Crossover:</b> Switch→Switch, PC→PC`,
+      cmds:`show interfaces GigabitEthernet0/0\nshow interfaces status\nshow interfaces counters errors`
+    }
+  },
+  {
+    id:'sfp', x:-420, y:-160, r:32, layer:'physical', color:'#ff8c00',
+    icon:'💡', label:'SFP/GBIC', sublabel:'Transceivers',
+    info:{
+      title:'SFP Transceivers',
+      layer:'PHYSICAL LAYER (L1)',
+      body:`<b>Small Form-factor Pluggable</b> modules convert electrical signals to optical for fiber runs.<br><br>
+<b>Types:</b><br>
+• <b>SFP (1G):</b> 1000BASE-SX (MMF), 1000BASE-LX (SMF)<br>
+• <b>SFP+ (10G):</b> 10GBASE-SR, 10GBASE-LR<br>
+• <b>QSFP (40/100G):</b> high-density uplinks<br><br>
+<b>Auto-MDIX:</b> automatically detects cable type`,
+      cmds:`show inventory\nshow interfaces transceiver\nshow interfaces GigabitEthernet0/1 status`
+    }
+  },
+  {
+    id:'rack', x:-420, y:-60, r:36, layer:'physical', color:'#ff8c00',
+    icon:'🗄️', label:'RACK', sublabel:'Infrastructure',
+    info:{
+      title:'Physical Infrastructure',
+      layer:'PHYSICAL LAYER (L1)',
+      body:`<b>Data center rack</b> houses all network equipment in an organized, accessible way.<br><br>
+<b>Key considerations:</b><br>
+• <b>Power:</b> UPS, PDU, redundant feeds<br>
+• <b>Cooling:</b> hot/cold aisle separation<br>
+• <b>Cable management:</b> patch panels, cable trays<br>
+• <b>Console access:</b> terminal server for OOB mgmt<br>
+• <b>KVM switch:</b> keyboard/video/mouse access`,
+      cmds:`! Console connection (9600 baud, 8N1)\nline console 0\n  logging synchronous\n  exec-timeout 5 0`
+    }
+  },
+
+  // ── DATA LINK LAYER ──
+  {
+    id:'switch-access', x:-220, y:200, r:48, layer:'datalink', color:'#00c8ff',
+    icon:'🔀', label:'ACCESS\nSWITCH', sublabel:'L2 / VLANs',
+    info:{
+      title:'Access Layer Switch',
+      layer:'DATA LINK LAYER (L2)',
+      body:`<b>Access switches</b> connect end devices. They enforce VLAN membership, port security, and L2 policies.<br><br>
+<b>Key config:</b><br>
+• Access ports: one VLAN per port<br>
+• Trunk uplinks to distribution<br>
+• PortFast + BPDU Guard on access ports<br>
+• Port security (max MACs, violation action)<br>
+• DHCP Snooping trusted/untrusted ports<br>
+• 802.1X for user authentication`,
+      cmds:`interface range Fa0/1-24\n  switchport mode access\n  switchport access vlan 10\n  spanning-tree portfast\n  spanning-tree bpduguard enable\n  switchport port-security max 2\n  switchport port-security violation restrict`
+    }
+  },
+  {
+    id:'switch-dist', x:0, y:180, r:48, layer:'datalink', color:'#00c8ff',
+    icon:'🔁', label:'DIST\nSWITCH', sublabel:'L3 / Routing',
+    info:{
+      title:'Distribution Layer Switch',
+      layer:'DATA LINK / NETWORK (L2/L3)',
+      body:`<b>Distribution switches</b> aggregate access switches and provide inter-VLAN routing via SVIs.<br><br>
+<b>Key features:</b><br>
+• <b>SVI</b> (interface vlan X) = default gateway per VLAN<br>
+• <b>ip routing</b> enables L3 forwarding<br>
+• EtherChannel uplinks to core<br>
+• Root bridge for access VLANs<br>
+• HSRP/VRRP for gateway redundancy`,
+      cmds:`ip routing\ninterface vlan 10\n  ip address 192.168.10.1 255.255.255.0\ninterface vlan 20\n  ip address 192.168.20.1 255.255.255.0\nip route 0.0.0.0 0.0.0.0 10.0.0.1`
+    }
+  },
+  {
+    id:'stp', x:-100, y:320, r:34, layer:'datalink', color:'#00c8ff',
+    icon:'🌳', label:'STP', sublabel:'Loop Prevention',
+    info:{
+      title:'Spanning Tree Protocol',
+      layer:'DATA LINK LAYER (L2)',
+      body:`<b>STP/RSTP</b> prevents L2 loops by blocking redundant paths. One logical tree per VLAN (PVST+).<br><br>
+<b>Election process:</b><br>
+1. Elect <b>Root Bridge</b> (lowest Bridge ID)<br>
+2. Each non-root switch selects <b>Root Port</b><br>
+3. Each segment selects <b>Designated Port</b><br>
+4. All others → <b>Blocking</b><br><br>
+<b>RSTP (802.1w):</b> converges in <1s vs 30-50s`,
+      cmds:`spanning-tree mode rapid-pvst\nspanning-tree vlan 10 priority 4096\nshow spanning-tree vlan 10\nshow spanning-tree summary`
+    }
+  },
+  {
+    id:'etherchannel', x:110, y:320, r:34, layer:'datalink', color:'#00c8ff',
+    icon:'⚡', label:'ETHER\nCHANNEL', sublabel:'Link Aggregation',
+    info:{
+      title:'EtherChannel (LAG)',
+      layer:'DATA LINK LAYER (L2)',
+      body:`<b>EtherChannel</b> bundles multiple physical links into one logical channel — more bandwidth, redundancy.<br><br>
+<b>Protocols:</b><br>
+• <b>LACP (802.3ad):</b> active/passive — open standard<br>
+• <b>PAgP (Cisco):</b> desirable/auto — Cisco only<br><br>
+<b>Rules:</b> All ports must match speed, duplex, VLAN, trunk config. Load balanced by src/dst MAC or IP.`,
+      cmds:`interface range GigabitEthernet0/1-2\n  channel-group 1 mode active\ninterface port-channel 1\n  switchport mode trunk\nshow etherchannel summary`
+    }
+  },
+
+  // ── NETWORK LAYER ──
+  {
+    id:'router', x:200, y:0, r:50, layer:'network', color:'#39ff6a',
+    icon:'📡', label:'ROUTER', sublabel:'Gateway / NAT',
+    info:{
+      title:'Edge Router',
+      layer:'NETWORK LAYER (L3)',
+      body:`The <b>edge router</b> connects your LAN to the WAN. It runs NAT/PAT, holds routing tables, and is the last hop before the internet.<br><br>
+<b>Key functions:</b><br>
+• <b>NAT/PAT:</b> translates private→public IPs<br>
+• <b>Default route:</b> 0.0.0.0/0 to ISP<br>
+• <b>DHCP server</b> for internal hosts<br>
+• <b>ACLs</b> for traffic filtering<br>
+• <b>QoS</b> for traffic prioritization`,
+      cmds:`ip nat inside source list 1 interface Gi0/0 overload\naccess-list 1 permit 192.168.0.0 0.0.255.255\nip route 0.0.0.0 0.0.0.0 203.0.113.1\nshow ip nat translations\nshow ip route`
+    }
+  },
+  {
+    id:'ospf', x:320, y:-120, r:38, layer:'network', color:'#39ff6a',
+    icon:'🗺️', label:'OSPF', sublabel:'Link-State IGP',
+    info:{
+      title:'OSPF Routing',
+      layer:'NETWORK LAYER (L3)',
+      body:`<b>Open Shortest Path First</b> — link-state protocol using Dijkstra's SPF algorithm.<br><br>
+<b>Process:</b><br>
+1. Form <b>neighbor adjacency</b> (Hello packets)<br>
+2. Exchange <b>LSAs</b> → build LSDB<br>
+3. Run SPF → select best paths<br><br>
+<b>DR/BDR:</b> elected on broadcast segments (highest priority → highest RID)<br>
+<b>Areas:</b> Area 0 = backbone; all areas connect to it`,
+      cmds:`router ospf 1\n  router-id 1.1.1.1\n  network 10.0.0.0 0.0.0.255 area 0\n  passive-interface default\n  no passive-interface Gi0/0\nshow ip ospf neighbor\nshow ip ospf database`
+    }
+  },
+  {
+    id:'bgp', x:320, y:120, r:38, layer:'network', color:'#39ff6a',
+    icon:'🛣️', label:'BGP', sublabel:'Path-Vector / ISP',
+    info:{
+      title:'BGP (Border Gateway Protocol)',
+      layer:'NETWORK LAYER (L3)',
+      body:`<b>BGP</b> is the routing protocol of the internet. Routes between Autonomous Systems (AS).<br><br>
+<b>Types:</b><br>
+• <b>eBGP:</b> between different ASes (AD 20)<br>
+• <b>iBGP:</b> within same AS (AD 200)<br><br>
+<b>Best path selection (in order):</b><br>
+Weight → Local Pref → Originated → AS Path → Origin → MED → eBGP > iBGP → IGP metric`,
+      cmds:`router bgp 65000\n  neighbor 203.0.113.1 remote-as 65001\n  network 198.51.100.0 mask 255.255.255.0\nshow ip bgp summary\nshow ip bgp 0.0.0.0`
+    }
+  },
+  {
+    id:'nat', x:200, y:-180, r:35, layer:'network', color:'#39ff6a',
+    icon:'🔄', label:'NAT/PAT', sublabel:'Address Translation',
+    info:{
+      title:'NAT / PAT',
+      layer:'NETWORK LAYER (L3)',
+      body:`<b>NAT</b> translates private IPs to public. <b>PAT</b> (overload) maps many private to one public using port numbers.<br><br>
+<b>Types:</b><br>
+• <b>Static NAT:</b> 1:1 permanent mapping<br>
+• <b>Dynamic NAT:</b> pool of public IPs<br>
+• <b>PAT (overload):</b> many:1 with ports<br><br>
+<b>Inside local:</b> private IP before NAT<br>
+<b>Inside global:</b> public IP after NAT`,
+      cmds:`ip nat inside source static 192.168.1.10 203.0.113.50\n! or PAT:\nip nat inside source list 1 int Gi0/0 overload\ninterface Gi0/0\n  ip nat outside\ninterface Gi0/1\n  ip nat inside`
+    }
+  },
+  {
+    id:'dhcp', x:-60, y:-200, r:33, layer:'network', color:'#39ff6a',
+    icon:'📋', label:'DHCP', sublabel:'IP Assignment',
+    info:{
+      title:'DHCP',
+      layer:'NETWORK LAYER (L3)',
+      body:`<b>Dynamic Host Configuration Protocol</b> automatically assigns IP configuration to hosts.<br><br>
+<b>DORA process:</b><br>
+1. <b>Discover</b> — client broadcasts<br>
+2. <b>Offer</b> — server offers IP<br>
+3. <b>Request</b> — client requests offered IP<br>
+4. <b>Acknowledge</b> — server confirms<br><br>
+<b>ip helper-address</b> forwards DHCP across routers`,
+      cmds:`ip dhcp pool LAN\n  network 192.168.1.0 /24\n  default-router 192.168.1.1\n  dns-server 8.8.8.8\n  lease 7\nip dhcp excluded-address 192.168.1.1 192.168.1.10\nshow ip dhcp binding`
+    }
+  },
+  {
+    id:'dns', x:60, y:-200, r:33, layer:'network', color:'#39ff6a',
+    icon:'🔍', label:'DNS', sublabel:'Name Resolution',
+    info:{
+      title:'DNS (Domain Name System)',
+      layer:'APPLICATION LAYER (L7)',
+      body:`<b>DNS</b> resolves human-readable names to IP addresses. UDP/TCP port 53.<br><br>
+<b>Record types:</b><br>
+• <b>A:</b> hostname → IPv4<br>
+• <b>AAAA:</b> hostname → IPv6<br>
+• <b>CNAME:</b> alias to another name<br>
+• <b>MX:</b> mail server<br>
+• <b>PTR:</b> reverse lookup (IP → name)<br><br>
+<b>Recursive vs iterative</b> resolution`,
+      cmds:`ip domain-name corp.local\nip name-server 8.8.8.8\nnslookup cisco.com\nip host server1 192.168.1.100\nshow hosts`
+    }
+  },
+
+  // ── SECURITY LAYER ──
+  {
+    id:'firewall', x:-200, y:-200, r:46, layer:'security', color:'#bb66ff',
+    icon:'🛡️', label:'FIREWALL', sublabel:'Zone-Based / Stateful',
+    info:{
+      title:'Firewall',
+      layer:'SECURITY (L3/L4)',
+      body:`<b>Stateful firewalls</b> track connection state — return traffic is allowed automatically. Zone-Based Firewall (ZBF) groups interfaces into security zones.<br><br>
+<b>Zones:</b><br>
+• <b>Inside:</b> trusted LAN<br>
+• <b>Outside:</b> untrusted WAN<br>
+• <b>DMZ:</b> semi-trusted (public servers)<br><br>
+<b>ACL = stateless</b> — each packet evaluated independently`,
+      cmds:`zone security INSIDE\nzone security OUTSIDE\nzone-pair security IN-OUT source INSIDE destination OUTSIDE\n  service-policy type inspect ZBF-POLICY\nshow zone-pair security\nshow policy-map type inspect`
+    }
+  },
+  {
+    id:'acl', x:-320, y:-120, r:36, layer:'security', color:'#bb66ff',
+    icon:'📝', label:'ACL', sublabel:'Packet Filtering',
+    info:{
+      title:'Access Control Lists',
+      layer:'SECURITY (L3)',
+      body:`<b>ACLs</b> filter traffic based on matching criteria. Processed top-down; first match wins.<br><br>
+<b>Standard (1-99):</b> source IP only<br><b>Extended (100-199):</b> src/dst + port + protocol<br><br>
+<b>Placement rule:</b><br>
+• Standard ACL → near destination<br>
+• Extended ACL → near source<br><br>
+<b>Implicit deny all</b> at end of every ACL!`,
+      cmds:`ip access-list extended INBOUND\n  permit tcp 10.0.0.0 0.0.0.255 any eq 80\n  permit tcp 10.0.0.0 0.0.0.255 any eq 443\n  deny ip any any log\ninterface Gi0/0\n  ip access-group INBOUND in\nshow ip access-lists`
+    }
+  },
+  {
+    id:'vpn', x:-320, y:0, r:36, layer:'security', color:'#bb66ff',
+    icon:'🔐', label:'VPN', sublabel:'IPsec / SSL',
+    info:{
+      title:'VPN (IPsec / SSL)',
+      layer:'SECURITY (L3)',
+      body:`<b>VPNs</b> encrypt traffic over untrusted networks.<br><br>
+<b>IPsec phases:</b><br>
+• <b>IKE Phase 1:</b> ISAKMP SA — authenticate, encrypt the channel (HAGLE)<br>
+• <b>IKE Phase 2:</b> IPsec SA — encrypt data (ESP recommended)<br><br>
+<b>ESP (50):</b> encrypts + authenticates<br>
+<b>AH (51):</b> authenticates only<br>
+<b>Tunnel mode:</b> encrypts full packet`,
+      cmds:`crypto isakmp policy 10\n  encryption aes 256\n  authentication pre-share\ncrypto ipsec transform-set TS esp-aes 256 esp-sha-hmac\ncrypto map VPN 10 ipsec-isakmp\n  set peer 203.0.113.1\n  set transform-set TS\nshow crypto session`
+    }
+  },
+  {
+    id:'aaa', x:-320, y:120, r:36, layer:'security', color:'#bb66ff',
+    icon:'🔑', label:'AAA', sublabel:'TACACS+ / RADIUS',
+    info:{
+      title:'AAA (Authentication, Authorization, Accounting)',
+      layer:'SECURITY',
+      body:`<b>AAA</b> controls who can access network devices and what they can do.<br><br>
+<b>RADIUS vs TACACS+:</b><br>
+• <b>RADIUS:</b> UDP 1645/1646, encrypts password only, combines AuthN+AuthZ<br>
+• <b>TACACS+:</b> TCP 49, encrypts full packet, separates AuthN/AuthZ/Acct — Cisco preferred for device admin<br><br>
+<b>802.1X:</b> port-based auth → RADIUS → AD`,
+      cmds:`aaa new-model\naaa authentication login VTY-AUTH group tacacs+ local\ntacacs server TACACS-SRV\n  address ipv4 10.0.0.10\n  key Cisco123\nline vty 0 4\n  login authentication VTY-AUTH`
+    }
+  },
+  {
+    id:'dai', x:-200, y:300, r:32, layer:'security', color:'#bb66ff',
+    icon:'⚔️', label:'DAI', sublabel:'ARP Inspection',
+    info:{
+      title:'Dynamic ARP Inspection',
+      layer:'SECURITY (L2)',
+      body:`<b>DAI</b> validates ARP packets against the DHCP snooping binding table, preventing ARP poisoning/spoofing attacks.<br><br>
+<b>Works with DHCP Snooping:</b><br>
+• Trusted ports: uplinks, DHCP servers<br>
+• Untrusted ports: end-user access ports<br>
+• Invalid ARP → dropped + log<br><br>
+<b>ARP poisoning</b> enables MITM attacks`,
+      cmds:`ip dhcp snooping\nip dhcp snooping vlan 10,20\nip arp inspection vlan 10,20\ninterface Gi0/1\n  ip dhcp snooping trust\n  ip arp inspection trust\nshow ip arp inspection vlan 10`
+    }
+  },
+
+  // ── WIRELESS LAYER ──
+  {
+    id:'wlc', x:0, y:-300, r:44, layer:'wireless', color:'#00ffe7',
+    icon:'📶', label:'WLC', sublabel:'Wireless Controller',
+    info:{
+      title:'Wireless LAN Controller (WLC)',
+      layer:'WIRELESS (CAPWAP)',
+      body:`The <b>WLC</b> centrally manages lightweight APs via the CAPWAP protocol.<br><br>
+<b>CAPWAP tunnels:</b><br>
+• <b>UDP 5246:</b> Control (mgmt, config)<br>
+• <b>UDP 5247:</b> Data (client traffic)<br><br>
+<b>Modes:</b><br>
+• <b>Local:</b> all traffic through WLC<br>
+• <b>FlexConnect:</b> AP switches locally if WLC unreachable<br>
+• <b>Monitor:</b> passive scanning only`,
+      cmds:`! WLC configured via GUI or CLI\nconfig wlan create 1 Corp Corp-SSID\nconfig wlan security wpa akm 802.1x enable 1\nconfig wlan enable 1\nshow wlan summary\nshow ap summary`
+    }
+  },
+  {
+    id:'ap', x:-100, y:-360, r:36, layer:'wireless', color:'#00ffe7',
+    icon:'📡', label:'ACCESS\nPOINT', sublabel:'LWAP / 802.11',
+    info:{
+      title:'Wireless Access Point (AP)',
+      layer:'WIRELESS (L1/L2)',
+      body:`<b>Lightweight APs</b> handle only the radio (L1/L2); all intelligence in the WLC.<br><br>
+<b>802.11 Standards:</b><br>
+• 802.11n (Wi-Fi 4): 2.4/5GHz, MIMO<br>
+• 802.11ac (Wi-Fi 5): 5GHz, MU-MIMO<br>
+• 802.11ax (Wi-Fi 6): OFDMA, 6GHz<br><br>
+<b>Channels:</b> 2.4GHz — use 1,6,11 only (non-overlapping)`,
+      cmds:`! AP joins WLC automatically via CAPWAP\n! Configure on WLC:\nconfig ap name AP-FLOOR1 aa:bb:cc:dd:ee:ff\nconfig ap channel 6 AP-FLOOR1\nshow ap config general AP-FLOOR1`
+    }
+  },
+  {
+    id:'wpa', x:100, y:-360, r:36, layer:'wireless', color:'#00ffe7',
+    icon:'🔒', label:'WPA3', sublabel:'Wireless Security',
+    info:{
+      title:'Wireless Security',
+      layer:'WIRELESS SECURITY',
+      body:`<b>WPA2/WPA3</b> secure wireless connections using strong encryption.<br><br>
+<b>WPA2-Personal:</b> PSK + AES-CCMP<br>
+<b>WPA2-Enterprise:</b> 802.1X + RADIUS<br>
+<b>WPA3:</b> SAE (Simultaneous Authentication of Equals), stronger against offline attacks<br><br>
+<b>Never use:</b> WEP (broken), WPS (vulnerable)<br>
+<b>SNR target:</b> >20dB for good signal`,
+      cmds:`! On WLC:\nconfig wlan security wpa wpa2 enable 1\nconfig wlan security wpa wpa2 ciphers aes enable 1\nconfig wlan security 802.1x enable 1\n! Rogue detection:\nshow rogue ap summary`
+    }
+  },
+
+  // ── AUTOMATION LAYER ──
+  {
+    id:'dna', x:200, y:-300, r:44, layer:'automation', color:'#ffe600',
+    icon:'🧬', label:'DNA CENTER', sublabel:'Intent-Based Mgmt',
+    info:{
+      title:'Cisco DNA Center',
+      layer:'AUTOMATION / SDN',
+      body:`<b>Cisco DNA Center</b> is the centralized network controller for campus networks — intent-based networking.<br><br>
+<b>Features:</b><br>
+• <b>Design:</b> network hierarchy, templates<br>
+• <b>Policy:</b> group-based access (SGT)<br>
+• <b>Provision:</b> zero-touch PnP deployment<br>
+• <b>Assurance:</b> AI-driven troubleshooting<br><br>
+<b>Northbound REST API</b> for integration`,
+      cmds:`# DNA Center REST API example (Python)\nimport requests\nurl = "https://dnac/dna/system/api/v1/auth/token"\nr = requests.post(url, auth=("admin","pass"), verify=False)\ntoken = r.json()["Token"]`
+    }
+  },
+  {
+    id:'ansible', x:340, y:-260, r:34, layer:'automation', color:'#ffe600',
+    icon:'⚙️', label:'ANSIBLE', sublabel:'Config Mgmt',
+    info:{
+      title:'Ansible Network Automation',
+      layer:'AUTOMATION',
+      body:`<b>Ansible</b> is agentless config mgmt — uses SSH/NETCONF to push config via YAML playbooks.<br><br>
+<b>Key concepts:</b><br>
+• <b>Inventory:</b> list of managed devices<br>
+• <b>Playbook:</b> YAML tasks to execute<br>
+• <b>Module:</b> cisco.ios.ios_config, ios_command<br>
+• <b>Template (Jinja2):</b> dynamic config generation<br>
+• <b>Idempotent:</b> safe to run multiple times`,
+      cmds:`# ansible-playbook deploy.yml\n- name: Configure OSPF\n  hosts: routers\n  tasks:\n    - cisco.ios.ios_config:\n        lines:\n          - network 10.0.0.0 0.0.0.255 area 0\n        parents: router ospf 1`
+    }
+  },
+  {
+    id:'restapi', x:340, y:-140, r:34, layer:'automation', color:'#ffe600',
+    icon:'🔗', label:'REST API', sublabel:'HTTP / JSON',
+    info:{
+      title:'REST API',
+      layer:'AUTOMATION / PROGRAMMABILITY',
+      body:`<b>REST APIs</b> enable programmatic network management using standard HTTP methods.<br><br>
+<b>Methods:</b><br>
+• <b>GET:</b> retrieve data<br>
+• <b>POST:</b> create new resource<br>
+• <b>PUT:</b> replace resource<br>
+• <b>PATCH:</b> partial update<br>
+• <b>DELETE:</b> remove resource<br><br>
+<b>Response format:</b> JSON (key-value pairs)`,
+      cmds:`# Python REST API call\nimport requests\nheaders = {"X-Auth-Token": token, "Content-Type": "application/json"}\nr = requests.get(\n  "https://dnac/dna/intent/api/v1/network-device",\n  headers=headers, verify=False)\ndevices = r.json()["response"]`
+    }
+  },
+  {
+    id:'netconf', x:340, y:0, r:32, layer:'automation', color:'#ffe600',
+    icon:'📨', label:'NETCONF', sublabel:'XML / SSH-830',
+    info:{
+      title:'NETCONF / RESTCONF',
+      layer:'AUTOMATION / PROGRAMMABILITY',
+      body:`<b>NETCONF</b> uses XML over SSH (port 830) to manage network devices with YANG models.<br><br>
+<b>Datastores:</b><br>
+• <b>running:</b> active config<br>
+• <b>candidate:</b> staging area<br>
+• <b>startup:</b> saved config<br><br>
+<b>RESTCONF:</b> REST-like version of NETCONF, uses HTTP/HTTPS with YANG`,
+      cmds:`netconf-yang\nrestconf\nip http secure-server\n# Python ncclient:\nfrom ncclient import manager\nm = manager.connect(host="10.0.0.1", port=830,\n  username="admin", password="pass")\nresult = m.get_config(source="running")`
+    }
+  },
+  {
+    id:'python', x:200, y:300, r:36, layer:'automation', color:'#ffe600',
+    icon:'🐍', label:'PYTHON', sublabel:'Netmiko / NAPALM',
+    info:{
+      title:'Python Network Automation',
+      layer:'AUTOMATION',
+      body:`<b>Python</b> is the go-to language for network automation scripts.<br><br>
+<b>Key libraries:</b><br>
+• <b>Netmiko:</b> SSH to Cisco/multi-vendor devices<br>
+• <b>NAPALM:</b> multi-vendor getters (facts, routes, etc.)<br>
+• <b>nornir:</b> task-based parallel execution<br>
+• <b>requests:</b> HTTP/REST API calls<br>
+• <b>json/yaml:</b> data format handling`,
+      cmds:`from netmiko import ConnectHandler\ndevice = {\n  "device_type": "cisco_ios",\n  "host": "10.0.0.1",\n  "username": "admin",\n  "password": "cisco"\n}\nwith ConnectHandler(**device) as net:\n  output = net.send_command("show ip route")`
+    }
+  },
+];
+
+// ─────────────────────────────────────────────
+// LINKS
+// ─────────────────────────────────────────────
+const links = [
+  // Physical → Data Link
+  {from:'cable', to:'switch-access', type:'solid', color:'#ff8c00', label:'copper/fiber'},
+  {from:'sfp', to:'switch-dist', type:'solid', color:'#ff8c00'},
+  {from:'rack', to:'switch-dist', type:'solid', color:'#ff8c00'},
+  // Data Link ↔
+  {from:'switch-access', to:'switch-dist', type:'trunk', color:'#00c8ff', label:'802.1Q trunk'},
+  {from:'switch-dist', to:'router', type:'trunk', color:'#00c8ff'},
+  {from:'stp', to:'switch-access', type:'dashed', color:'#00c8ff'},
+  {from:'etherchannel', to:'switch-dist', type:'dashed', color:'#00c8ff'},
+  // Network
+  {from:'router', to:'internet', type:'flow', color:'#39ff6a', label:'default route'},
+  {from:'router', to:'ospf', type:'flow', color:'#39ff6a'},
+  {from:'router', to:'bgp', type:'flow', color:'#39ff6a'},
+  {from:'router', to:'nat', type:'dashed', color:'#39ff6a'},
+  {from:'dhcp', to:'router', type:'dashed', color:'#39ff6a'},
+  {from:'dns', to:'router', type:'dashed', color:'#39ff6a'},
+  {from:'switch-dist', to:'dhcp', type:'dashed', color:'#39ff6a'},
+  // Security
+  {from:'firewall', to:'router', type:'flow', color:'#bb66ff', label:'zone-based'},
+  {from:'acl', to:'router', type:'dashed', color:'#bb66ff'},
+  {from:'vpn', to:'internet', type:'flow', color:'#bb66ff', label:'IPsec tunnel'},
+  {from:'aaa', to:'firewall', type:'dashed', color:'#bb66ff'},
+  {from:'dai', to:'switch-access', type:'dashed', color:'#bb66ff'},
+  // Wireless
+  {from:'wlc', to:'switch-dist', type:'flow', color:'#00ffe7', label:'CAPWAP'},
+  {from:'ap', to:'wlc', type:'flow', color:'#00ffe7'},
+  {from:'wpa', to:'ap', type:'dashed', color:'#00ffe7'},
+  // Automation
+  {from:'dna', to:'router', type:'flow', color:'#ffe600', label:'REST API'},
+  {from:'dna', to:'switch-dist', type:'flow', color:'#ffe600'},
+  {from:'ansible', to:'dna', type:'dashed', color:'#ffe600'},
+  {from:'restapi', to:'dna', type:'dashed', color:'#ffe600'},
+  {from:'netconf', to:'router', type:'dashed', color:'#ffe600'},
+  {from:'python', to:'switch-dist', type:'dashed', color:'#ffe600'},
+  // Inter-layer
+  {from:'bgp', to:'internet', type:'flow', color:'#39ff6a'},
+  {from:'ospf', to:'switch-dist', type:'dashed', color:'#39ff6a'},
+];
+
+// ─────────────────────────────────────────────
+// VIEWPORT / PAN / ZOOM
+// ─────────────────────────────────────────────
+const svg = document.getElementById('diagram-svg');
+let viewX = 0, viewY = 0, scale = 1;
+let dragging = false, dragStart = {x:0, y:0};
+
+function applyTransform() {
+  document.getElementById('nodes-layer').setAttribute('transform', `translate(${viewX},${viewY}) scale(${scale})`);
+  document.getElementById('links-layer').setAttribute('transform', `translate(${viewX},${viewY}) scale(${scale})`);
+  document.getElementById('labels-layer').setAttribute('transform', `translate(${viewX},${viewY}) scale(${scale})`);
+}
+
+function centerView() {
+  viewX = window.innerWidth / 2;
+  viewY = window.innerHeight / 2;
+  scale = Math.min(window.innerWidth, window.innerHeight) / 1100;
+  applyTransform();
+}
+centerView();
+
+svg.addEventListener('mousedown', e => {
+  if(e.target === svg || e.target.closest('#links-layer')) {
+    dragging = true;
+    dragStart = {x: e.clientX - viewX, y: e.clientY - viewY};
+    e.preventDefault();
+  }
+});
+window.addEventListener('mousemove', e => {
+  if(dragging) {
+    viewX = e.clientX - dragStart.x;
+    viewY = e.clientY - dragStart.y;
+    applyTransform();
+  }
+});
+window.addEventListener('mouseup', () => dragging = false);
+
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.1 : 0.91;
+  scale = Math.max(0.3, Math.min(3, scale * factor));
+  applyTransform();
+}, {passive: false});
+
+document.getElementById('btn-zoom-in').onclick = () => { scale = Math.min(3, scale*1.2); applyTransform(); };
+document.getElementById('btn-zoom-out').onclick = () => { scale = Math.max(0.3, scale*0.8); applyTransform(); };
+document.getElementById('btn-reset').onclick = () => { centerView(); };
+
+// ─────────────────────────────────────────────
+// DRAW LINKS
+// ─────────────────────────────────────────────
+const linksLayer = document.getElementById('links-layer');
+const labelsLayer = document.getElementById('labels-layer');
+
+function getNode(id) { return nodes.find(n=>n.id===id); }
+
+links.forEach(link => {
+  const a = getNode(link.from), b = getNode(link.to);
+  if(!a||!b) return;
+  const line = document.createElementNS('http://www.w3.org/2000/svg','path');
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const len = Math.sqrt(dx*dx+dy*dy);
+  const mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+  // slight curve
+  const cx = mx - dy*0.12, cy = my + dx*0.12;
+  const d = `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}`;
+  line.setAttribute('d', d);
+  line.setAttribute('fill', 'none');
+  line.setAttribute('stroke', link.color);
+  line.setAttribute('stroke-opacity', '0.55');
+
+  if(link.type === 'dashed') {
+    line.setAttribute('stroke-dasharray', '6 5');
+    line.setAttribute('stroke-width', '1.5');
+    line.style.animation = `dash-flow ${2+Math.random()*2}s linear infinite`;
+  } else if(link.type === 'flow') {
+    line.setAttribute('stroke-dasharray', '10 6');
+    line.setAttribute('stroke-width', '2');
+    line.style.animation = `dash-flow ${1.5+Math.random()*1.5}s linear infinite`;
+    line.setAttribute('marker-end', `url(#arrow-${link.color === '#39ff6a' ? 'green' : link.color === '#ff8c00' ? 'orange' : 'blue'})`);
+  } else if(link.type === 'trunk') {
+    line.setAttribute('stroke-width', '3');
+    line.setAttribute('stroke-opacity', '0.7');
+  } else {
+    line.setAttribute('stroke-width', '2');
+  }
+
+  linksLayer.appendChild(line);
+
+  // link label
+  if(link.label) {
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x', cx);
+    t.setAttribute('y', cy - 7);
+    t.setAttribute('text-anchor','middle');
+    t.setAttribute('fill', link.color);
+    t.setAttribute('font-family','Share Tech Mono, monospace');
+    t.setAttribute('font-size','9');
+    t.setAttribute('opacity','0.7');
+    t.textContent = link.label;
+    labelsLayer.appendChild(t);
+  }
+});
+
+// ─────────────────────────────────────────────
+// DRAW NODES
+// ─────────────────────────────────────────────
+const nodesLayer = document.getElementById('nodes-layer');
+const activeLayers = new Set(['physical','datalink','network','security','wireless','automation']);
+
+nodes.forEach(node => {
+  const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+  g.setAttribute('data-id', node.id);
+  g.setAttribute('data-layer', node.layer);
+  g.style.cursor = 'pointer';
+
+  // Outer glow ring
+  const glow = document.createElementNS('http://www.w3.org/2000/svg','circle');
+  glow.setAttribute('cx', node.x); glow.setAttribute('cy', node.y);
+  glow.setAttribute('r', node.r + 10);
+  glow.setAttribute('fill', 'none');
+  glow.setAttribute('stroke', node.color);
+  glow.setAttribute('stroke-width', '1');
+  glow.setAttribute('opacity', '0.2');
+  glow.style.animation = `pulse ${2+Math.random()}s ease-in-out infinite`;
+
+  // Circle body
+  const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+  circle.setAttribute('cx', node.x); circle.setAttribute('cy', node.y);
+  circle.setAttribute('r', node.r);
+  circle.setAttribute('fill', `rgba(0,0,0,0.7)`);
+  circle.setAttribute('stroke', node.color);
+  circle.setAttribute('stroke-width', '2');
+
+  // Inner fill
+  const fill = document.createElementNS('http://www.w3.org/2000/svg','circle');
+  fill.setAttribute('cx', node.x); fill.setAttribute('cy', node.y);
+  fill.setAttribute('r', node.r - 4);
+  fill.setAttribute('fill', node.color);
+  fill.setAttribute('fill-opacity', '0.08');
+
+  // Icon text
+  const icon = document.createElementNS('http://www.w3.org/2000/svg','text');
+  icon.setAttribute('x', node.x); icon.setAttribute('y', node.y - 4);
+  icon.setAttribute('text-anchor','middle');
+  icon.setAttribute('dominant-baseline','middle');
+  icon.setAttribute('font-size', node.r > 40 ? '22' : '16');
+  icon.textContent = node.icon;
+
+  // Label
+  const lines = node.label.split('\n');
+  const labelGroup = document.createElementNS('http://www.w3.org/2000/svg','g');
+  lines.forEach((line, i) => {
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x', node.x);
+    t.setAttribute('y', node.y + node.r * 0.38 + i * 12);
+    t.setAttribute('text-anchor','middle');
+    t.setAttribute('fill', node.color);
+    t.setAttribute('font-family','Exo 2, sans-serif');
+    t.setAttribute('font-weight','700');
+    t.setAttribute('font-size', node.r > 40 ? '11' : '9');
+    t.setAttribute('letter-spacing','1');
+    t.textContent = line;
+    labelGroup.appendChild(t);
+  });
+
+  // Sublabel below circle
+  const sub = document.createElementNS('http://www.w3.org/2000/svg','text');
+  sub.setAttribute('x', node.x); sub.setAttribute('y', node.y + node.r + 14);
+  sub.setAttribute('text-anchor','middle');
+  sub.setAttribute('fill', 'rgba(255,255,255,0.4)');
+  sub.setAttribute('font-family','Share Tech Mono, monospace');
+  sub.setAttribute('font-size','8');
+  sub.textContent = node.sublabel;
+
+  g.appendChild(glow);
+  g.appendChild(circle);
+  g.appendChild(fill);
+  g.appendChild(icon);
+  g.appendChild(labelGroup);
+  g.appendChild(sub);
+
+  // Hover
+  g.addEventListener('mouseenter', () => {
+    circle.setAttribute('stroke-width','3');
+    circle.setAttribute('stroke-opacity','1');
+    glow.setAttribute('opacity','0.45');
+    fill.setAttribute('fill-opacity','0.18');
+  });
+  g.addEventListener('mouseleave', () => {
+    circle.setAttribute('stroke-width','2');
+    circle.setAttribute('stroke-opacity','1');
+    glow.setAttribute('opacity','0.2');
+    fill.setAttribute('fill-opacity','0.08');
+  });
+
+  // Click → info panel
+  g.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showInfo(node);
+  });
+
+  nodesLayer.appendChild(g);
+});
+
+// ─────────────────────────────────────────────
+// INFO PANEL
+// ─────────────────────────────────────────────
+function showInfo(node) {
+  const panel = document.getElementById('info-panel');
+  document.getElementById('ip-title').textContent = node.info.title;
+  document.getElementById('ip-title').style.color = node.color;
+  document.getElementById('ip-subtitle').textContent = node.info.layer;
+  document.getElementById('ip-body').innerHTML = node.info.body;
+  document.getElementById('ip-cmds').textContent = node.info.cmds;
+  panel.classList.add('visible');
+}
+document.getElementById('info-close').onclick = () => {
+  document.getElementById('info-panel').classList.remove('visible');
+};
+svg.addEventListener('click', () => {
+  document.getElementById('info-panel').classList.remove('visible');
+});
+
+// ─────────────────────────────────────────────
+// LAYER TOGGLES
+// ─────────────────────────────────────────────
+document.querySelectorAll('.layer-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const layer = btn.dataset.layer;
+    if(activeLayers.has(layer)) {
+      activeLayers.delete(layer);
+      btn.classList.remove('active');
+      btn.classList.add('inactive');
+    } else {
+      activeLayers.add(layer);
+      btn.classList.add('active');
+      btn.classList.remove('inactive');
+    }
+    // Show/hide nodes
+    document.querySelectorAll('[data-layer]').forEach(el => {
+      if(el.dataset.layer) {
+        el.style.opacity = activeLayers.has(el.dataset.layer) ? '1' : '0.07';
+        el.style.pointerEvents = activeLayers.has(el.dataset.layer) ? 'all' : 'none';
+      }
+    });
+  });
+});
+
+// ─────────────────────────────────────────────
+// ANIMATED DATA PARTICLES
+// ─────────────────────────────────────────────
+// Overlay canvas for particles
+const particleCanvas = document.createElement('canvas');
+particleCanvas.style.cssText = 'position:fixed;inset:0;z-index:2;pointer-events:none;';
+document.body.appendChild(particleCanvas);
+const pCtx = particleCanvas.getContext('2d');
+
+function resizeParticleCanvas() {
+  particleCanvas.width = window.innerWidth;
+  particleCanvas.height = window.innerHeight;
+}
+resizeParticleCanvas();
+window.addEventListener('resize', resizeParticleCanvas);
+
+class Particle {
+  constructor() { this.reset(); }
+  reset() {
+    const link = links[Math.floor(Math.random()*links.length)];
+    const a = getNode(link.from), b = getNode(link.to);
+    if(!a||!b) { this.active=false; return; }
+    this.active = true;
+    this.ax = a.x; this.ay = a.y;
+    this.bx = b.x; this.by = b.y;
+    this.t = 0;
+    this.speed = 0.004 + Math.random()*0.008;
+    this.color = link.color;
+    this.size = 2 + Math.random()*2;
+  }
+  update() {
+    if(!this.active) { this.reset(); return; }
+    this.t += this.speed;
+    if(this.t >= 1) this.reset();
+  }
+  get pos() {
+    // quadratic bezier
+    const dx = this.bx - this.ax, dy = this.by - this.ay;
+    const len = Math.sqrt(dx*dx+dy*dy);
+    const mx = (this.ax+this.bx)/2 - dy*0.12;
+    const my = (this.ay+this.by)/2 + dx*0.12;
+    const t = this.t;
+    const x = (1-t)*(1-t)*this.ax + 2*(1-t)*t*mx + t*t*this.bx;
+    const y = (1-t)*(1-t)*this.ay + 2*(1-t)*t*my + t*t*this.by;
+    return {x, y};
+  }
+}
+
+const particles = Array.from({length:60}, ()=>new Particle());
+
+function animateParticles() {
+  pCtx.clearRect(0,0,particleCanvas.width,particleCanvas.height);
+  particles.forEach(p => {
+    p.update();
+    if(!p.active) return;
+    const pos = p.pos;
+    // convert from diagram space to screen space
+    const sx = pos.x * scale + viewX;
+    const sy = pos.y * scale + viewY;
+    pCtx.beginPath();
+    pCtx.arc(sx, sy, p.size, 0, Math.PI*2);
+    pCtx.fillStyle = p.color;
+    pCtx.shadowBlur = 8;
+    pCtx.shadowColor = p.color;
+    pCtx.fill();
+    pCtx.shadowBlur = 0;
+  });
+  requestAnimationFrame(animateParticles);
+}
+animateParticles();
+
+window.addEventListener('resize', () => {
+  drawGrid();
+  centerView();
+});
+</script>
+</body>
+</html>
